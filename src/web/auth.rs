@@ -1,14 +1,17 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{sync::Arc};
 
 use actix_web::{cookie::Cookie, get, http::header::ContentType, web, web::Data, HttpRequest, HttpResponse, Responder};
 use anyhow::Result;
-use hmac::{digest::KeyInit, Hmac};
-use jwt::{SignWithKey, VerifyWithKey};
+use jwt_simple::{
+    algorithms::MACLike,
+    claims::{Claims, JWTClaims, NoCustomClaims},
+    prelude::{Duration, HS256Key}
+};
 use oauth2::{
     basic::BasicClient, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     RedirectUrl, Scope, TokenResponse, TokenUrl, EndpointSet, EndpointNotSet,
 };
-use reqwest::StatusCode;
+use oauth2::reqwest::StatusCode;
 use serde::Deserialize;
 use serenity::{
     http::Http,
@@ -17,7 +20,6 @@ use serenity::{
         user::User,
     },
 };
-use sha2::Sha256;
 
 // Type alias for a BasicClient with auth and token endpoints configured
 type ConfiguredOAuthClient = BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
@@ -25,8 +27,8 @@ type ConfiguredOAuthClient = BasicClient<EndpointSet, EndpointNotSet, EndpointNo
 #[derive(Clone)]
 pub(crate) struct Client {
     oauth: ConfiguredOAuthClient,
-    http_client: reqwest::Client,
-    key: Hmac<Sha256>,
+    http_client: oauth2::reqwest::Client,
+    key: HS256Key,
     discord: Arc<Http>,
     web_whitelist_guild_id: GuildId,
 }
@@ -46,19 +48,19 @@ impl Client {
             .set_token_uri(TokenUrl::new("https://discord.com/api/oauth2/token".to_string())?)
             .set_redirect_uri(RedirectUrl::new(redirect_url)?);
 
-        let http_client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
+        let http_client = oauth2::reqwest::Client::builder()
+            .redirect(oauth2::reqwest::redirect::Policy::none())
             .build()?;
 
-        let key: Hmac<Sha256> = Hmac::new_from_slice(cookie_secret.as_bytes())?;
+        let key = HS256Key::from_bytes(cookie_secret.as_bytes());
 
         Ok(Self { oauth, http_client, key, discord, web_whitelist_guild_id })
     }
 
     pub async fn verify(&self, req: HttpRequest) -> Option<HttpResponse> {
         let Some(cookie) = req.cookie("token") else { return Some(self.generate_login_redirect()) };
-        let Ok(claims): Result<BTreeMap<String, String>, _> = cookie.value().verify_with_key(&self.key) else { return Some(self.generate_login_redirect()) };
-        let Some(user_id_str) = claims.get("user_id") else { return Some(self.generate_login_redirect()) };
+        let Ok(claims): Result<JWTClaims<NoCustomClaims>> = self.key.verify_token(cookie.value(), None) else { return Some(self.generate_login_redirect()) } ;
+        let Some(user_id_str) = claims.subject else { return Some(self.generate_login_redirect()) };
         let Ok(user_id) = user_id_str.parse::<UserId>() else {return Some(self.generate_login_redirect())};
 
         if self.web_whitelist_guild_id.member(&self.discord, user_id).await.is_err() {
@@ -110,9 +112,9 @@ pub(super) async fn oauth_redirect(
     let Ok(me_response) = me_response.json::<MeResponse>().await else { return bad_request("json_fail") };
     let Some(user) = me_response.user else {return bad_request("user_fail");};
 
-    let mut claims = BTreeMap::new();
-    claims.insert("user_id", user.id.to_string());
-    let Ok(token) = claims.sign_with_key(&auth.key) else { return bad_request("jwt_fail") };
+    let claims = Claims::create(Duration::from_days(30))
+        .with_subject(user.id.to_string());
+    let Ok(token) = auth.key.authenticate(claims) else { return bad_request("jwt_fail") };
 
     let mut cookie = Cookie::new("token", token);
     cookie.make_permanent();

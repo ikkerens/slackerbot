@@ -48,8 +48,8 @@ pub(super) async fn handle_command(ctx: Context, cmd: CommandInteraction) -> Res
                     .await;
                 }
             }
-            TLDRUsageStatus::Done(instant) => {
-                if instant >= Utc::now() {
+            TLDRUsageStatus::Done(instant)
+                if instant >= Utc::now() => {
                     return send_ephemeral_message(
                         ctx,
                         cmd,
@@ -57,7 +57,6 @@ pub(super) async fn handle_command(ctx: Context, cmd: CommandInteraction) -> Res
                     )
                     .await;
                 }
-            }
             _ => {}
         }
 
