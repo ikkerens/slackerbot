@@ -12,7 +12,7 @@ use serenity::{
 use tokio::{join, sync::broadcast};
 
 use crate::{
-    commands::{handle_ccounter_ingress, handle_command, introduce_commands, mia_press_loop, rolebutton_press_loop},
+    commands::{handle_ccounter_ingress, handle_command, introduce_commands, rolebutton_press_loop},
     db_integrity,
     ingest::reaction,
 };
@@ -27,7 +27,6 @@ impl Handler {
     pub fn new() -> Self {
         let (sender, rolebutton_recv) = broadcast::channel(16);
         tokio::spawn(rolebutton_press_loop(rolebutton_recv));
-        tokio::spawn(mia_press_loop(sender.subscribe()));
         Self { component_interactions: sender }
     }
 
