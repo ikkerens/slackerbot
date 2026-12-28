@@ -3,6 +3,16 @@ entries:
   slackerbot:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-12-28T14:38:18.853855866Z"
+    description: A Helm chart for Kubernetes
+    digest: 762caab8ec6d8f681812e93aaf056f1d6ef4f6456c4a8831bb7484ce24ca614b
+    name: slackerbot
+    type: application
+    urls:
+    - https://github.com/ikkerens/slackerbot/releases/download/slackerbot-0.2.5/slackerbot-0.2.5.tgz
+    version: 0.2.5
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-01-18T20:13:49.011142229Z"
     description: A Helm chart for Kubernetes
     digest: 7af31b7e0a0387eaa9f27490c4d56aaf9b045c60424fcbef53c2acf2373d77d5
@@ -121,4 +131,4 @@ entries:
     urls:
     - https://github.com/ikkerens/slackerbot/releases/download/slackerbot-0.1.0/slackerbot-0.1.0.tgz
     version: 0.1.0
-generated: "2026-01-18T20:13:49.011192612Z"
+generated: "2026-12-28T14:38:18.853951274Z"
